@@ -4,6 +4,10 @@ import json
 
 pytest_plugins = ["pytester"]
 
+# An installed package also exposes this module as the "predictor" entry
+# point. Load it once by module name so source-only runs work as well.
+PLUGIN_ARGS = ("-p", "no:predictor", "-p", "predictor.integrations.pytest_plugin")
+
 FACTORY = """
 import predictor
 
@@ -44,7 +48,7 @@ def run_suite(pytester, temp_value=130.0):
     pytester.makepyfile(engine_factory=FACTORY, test_suite=SUITE.replace("130.0", str(temp_value)))
     pytester.syspathinsert()
     return pytester.runpytest(
-        "-p", "predictor.integrations.pytest_plugin",
+        *PLUGIN_ARGS,
         "--hve-engine", "engine_factory:make_engine",
         "-v",
     )
@@ -81,7 +85,7 @@ def test_healthy_suite_runs_to_completion(pytester):
 
 def test_missing_configuration_skips(pytester):
     pytester.makepyfile(test_suite=SUITE)
-    result = pytester.runpytest("-p", "predictor.integrations.pytest_plugin")
+    result = pytester.runpytest(*PLUGIN_ARGS)
     result.assert_outcomes(skipped=3)
 
 
@@ -106,7 +110,7 @@ def test_ingest_fixture_maps_test_names_and_aborts(pytester):
     pytester.makepyfile(engine_factory=FACTORY, test_suite=INGEST_SUITE)
     pytester.syspathinsert()
     result = pytester.runpytest(
-        "-p", "predictor.integrations.pytest_plugin",
+        *PLUGIN_ARGS,
         "--hve-engine", "engine_factory:make_engine",
     )
     # volt + both curr params pass; temp aborts the session
